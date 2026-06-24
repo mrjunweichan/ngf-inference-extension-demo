@@ -1,0 +1,9 @@
+# NVIDIA k8s-device-plugin values
+# Chart 0.17.4 with default config known to work on the AL2023 NVIDIA
+tolerations:
+  - key: nvidia.com/gpu
+    operator: Exists
+    effect: NoSchedule
+
+nodeSelector:
+  workload: "gpu"

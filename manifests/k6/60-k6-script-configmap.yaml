@@ -1,0 +1,77 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: k6-script
+  namespace: inference
+data:
+  load-test.js: |
+    import http from 'k6/http';
+    import { check } from 'k6';
+
+    const TARGET_URL = __ENV.TARGET_URL;
+    const MODEL = __ENV.MODEL || 'llama-3.1-8b-instruct';
+
+    export const options = {
+      scenarios: {
+        run1: {
+          executor: 'constant-arrival-rate',
+          rate: 4,
+          timeUnit: '1s',
+          duration: '60s',
+          preAllocatedVUs: 150,
+          maxVUs: 300,
+          gracefulStop: '120s',
+          startTime: '0s',
+        },
+        run2: {
+          executor: 'constant-arrival-rate',
+          rate: 4,
+          timeUnit: '1s',
+          duration: '60s',
+          preAllocatedVUs: 150,
+          maxVUs: 300,
+          gracefulStop: '120s',
+          startTime: '210s',
+        },
+        run3: {
+          executor: 'constant-arrival-rate',
+          rate: 4,
+          timeUnit: '1s',
+          duration: '60s',
+          preAllocatedVUs: 150,
+          maxVUs: 300,
+          gracefulStop: '120s',
+          startTime: '420s',
+        },
+      },
+      thresholds: {
+        http_req_failed: ['rate<0.05'],
+        http_req_duration: ['p(95)<60000'],
+      },
+    };
+
+    const SHORT_PROMPT = "Reply with just the word 'OK'.";
+    const LONG_PROMPT = "Write a detailed technical explanation of how Kubernetes pods communicate over a CNI network. Cover overlay networks, kube-proxy, IP-per-pod, and Service abstractions. Be thorough.";
+
+    export default function () {
+      const isLong = Math.random() < 0.5;
+      const payload = JSON.stringify({
+        model: MODEL,
+        messages: [
+          { role: 'user', content: isLong ? LONG_PROMPT : SHORT_PROMPT },
+        ],
+        max_tokens: isLong ? 800 : 50,
+        temperature: 0.7,
+      });
+
+      const params = {
+        headers: { 'Content-Type': 'application/json' },
+        timeout: '120s',
+        tags: { kind: isLong ? 'long' : 'short' },
+      };
+
+      const res = http.post(TARGET_URL, payload, params);
+      check(res, {
+        'status 200': (r) => r.status === 200,
+      });
+    }

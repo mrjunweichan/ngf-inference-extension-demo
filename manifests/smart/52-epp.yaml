@@ -1,0 +1,115 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm-pool-epp
+  namespace: inference
+  labels:
+    app.kubernetes.io/name: vllm-pool-epp
+    app.kubernetes.io/component: endpoint-picker
+    inference.networking.k8s.io/igw-mode: inferencepool
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      inferencepool: vllm-pool-epp
+  template:
+    metadata:
+      labels:
+        inferencepool: vllm-pool-epp
+        inference.networking.k8s.io/igw-mode: inferencepool
+    spec:
+      serviceAccountName: vllm-pool-epp
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 130
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: nvidia.com/gpu.present
+                    operator: NotIn
+                    values: ["true"]
+      containers:
+        - name: epp
+          image: registry.k8s.io/gateway-api-inference-extension/epp:v1.5.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - --pool-name
+            - vllm-pool
+            - --pool-namespace
+            - inference
+            - --pool-group
+            - inference.networking.k8s.io
+            - --config-file
+            - /config/default-plugins.yaml
+            - --zap-encoder
+            - json
+            - --v
+            - "1"
+            - --tracing=false
+            - --metrics-endpoint-auth=false
+          ports:
+            - name: grpc
+              containerPort: 9002
+            - name: grpc-health
+              containerPort: 9003
+            - name: metrics
+              containerPort: 9090
+          resources:
+            requests:
+              cpu: "200m"
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          livenessProbe:
+            grpc:
+              port: 9003
+              service: inference-extension
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            grpc:
+              port: 9003
+              service: inference-extension
+            periodSeconds: 2
+          env:
+            - name: NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          volumeMounts:
+            - name: plugins-config
+              mountPath: /config
+      volumes:
+        - name: plugins-config
+          configMap:
+            name: vllm-pool-epp
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vllm-pool-epp
+  namespace: inference
+  labels:
+    app.kubernetes.io/name: vllm-pool-epp
+    app.kubernetes.io/component: endpoint-picker
+spec:
+  type: ClusterIP
+  selector:
+    inferencepool: vllm-pool-epp
+  ports:
+    - name: grpc-ext-proc
+      port: 9002
+      targetPort: grpc
+      protocol: TCP
+    - name: http-metrics
+      port: 9090
+      targetPort: metrics
+      protocol: TCP

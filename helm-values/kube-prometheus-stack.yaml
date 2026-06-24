@@ -1,0 +1,59 @@
+# kube-prometheus-stack. The dashboard for queue depth / KV cache util is loaded
+# as a ConfigMap from manifests/pre-applied/ once the cluster is up.
+
+# Prometheus
+prometheus:
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    retention: 48h
+
+    resources:
+      requests:
+        cpu: 200m
+        memory: 1Gi
+      limits:
+        cpu: 1000m
+        memory: 2Gi
+
+    nodeSelector:
+      workload: "system"
+
+# Grafana
+grafana:
+  adminPassword: "demo"
+
+  # Pick up dashboards from any ConfigMap labeled grafana_dashboard=1.
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: ALL
+
+  nodeSelector:
+    workload: "system"
+
+  persistence:
+    enabled: false
+
+  service:
+    type: ClusterIP
+
+alertmanager:
+  enabled: false
+
+kubeStateMetrics:
+  enabled: true
+
+nodeExporter:
+  enabled: true
+
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false

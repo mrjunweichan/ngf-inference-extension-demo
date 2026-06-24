@@ -1,0 +1,34 @@
+# NGINX Gateway Fabric values
+# Reference: https://github.com/nginx/nginx-gateway-fabric/blob/v2.6.0/charts/nginx-gateway-fabric/values.yaml
+#
+
+# Control Plane: NGINX Gateway
+nginxGateway:
+  gatewayClassName: nginx
+  replicas: 1
+
+  # Run control plane on system nodes
+  nodeSelector:
+    workload: "system"
+
+  gwAPIInferenceExtension:
+    enable: true
+    # Required until EPP supports mounting certs
+    # Reference: https://github.com/kubernetes-sigs/gateway-api-inference-extension/issues/1556
+    endpointPicker:
+      skipVerify: true
+
+  metrics:
+    enable: true
+    port: 9113
+
+# Data Plane: NGINX
+nginx:
+  # Run NGINX data plane on system nodes, GPUs for vLLM
+  pod:
+    nodeSelector:
+      workload: "system"
+
+  service:
+    type: LoadBalancer
+    externalTrafficPolicy: Local

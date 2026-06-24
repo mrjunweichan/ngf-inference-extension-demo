@@ -1,0 +1,40 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: k6-smart
+  namespace: inference
+  labels:
+    app: k6
+    route: smart
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 600
+  activeDeadlineSeconds: 720
+  template:
+    metadata:
+      labels:
+        app: k6
+        route: smart
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: k6
+          image: grafana/k6:2.0.0
+          args: ["run", "/scripts/load-test.js"]
+          env:
+            - name: TARGET_URL
+              value: "http://ngf-gateway-nginx.inference/smart/v1/chat/completions"
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+      volumes:
+        - name: script
+          configMap:
+            name: k6-script

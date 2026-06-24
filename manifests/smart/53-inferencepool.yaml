@@ -1,0 +1,19 @@
+apiVersion: inference.networking.k8s.io/v1
+kind: InferencePool
+metadata:
+  name: vllm-pool
+  namespace: inference
+  labels:
+    app.kubernetes.io/name: vllm-pool
+spec:
+  targetPorts:
+    - number: 8000
+  appProtocol: http
+  selector:
+    matchLabels:
+      app: vllm
+  endpointPickerRef:
+    name: vllm-pool-epp
+    port:
+      number: 9002
+    failureMode: FailOpen
